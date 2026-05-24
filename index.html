@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kekontinuan Seragam × Collision Detection</title>
+  <meta name="description" content="Demonstrasi interaktif hubungan Kekontinuan Seragam (Uniform Continuity) dari Analisis Real dengan Collision Detection pada physics engine video game.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]});"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="tunnel-alert" id="tunnel-alert">TUNNELING TERDETEKSI — Peluru menembus target!</div>
+
+  <nav id="main-nav">
+    <div class="nav-brand">UC × CD</div>
+    <div class="nav-links">
+      <a href="#hero">Teori</a>
+      <a href="#simulation">Simulasi</a>
+      <a href="#proof">Bukti</a>
+      <a href="#analysis">Analisis</a>
+    </div>
+  </nav>
+
+  <section id="hero" class="hero-section">
+    <div class="hero-content">
+      <div class="hero-badge">Analisis Real × Computer Science</div>
+      <h1 class="hero-title">
+        <span class="gradient-text">Kekontinuan Seragam</span><br>
+        dalam <span class="gradient-text-2">Collision Detection</span>
+      </h1>
+      <p class="hero-subtitle">
+        Mengapa sebuah physics engine bisa <em>melewatkan</em> tabrakan? Dan bagaimana teori
+        <strong>Uniform Continuity</strong> dari Analisis Real memberikan jaminan formal bahwa
+        algoritma collision detection <em>pasti</em> berhasil — untuk setiap posisi, setiap waktu, tanpa pengecualian.
+      </p>
+    </div>
+
+    <div class="theory-cards">
+      <div class="theory-card" id="card-regular">
+        <h3>Kekontinuan Biasa (Pointwise)</h3>
+        <div class="math-block">
+          $$\forall x_0 \in D,\; \forall \varepsilon > 0,\; \exists \delta > 0 :\; |x - x_0| < \delta \Rightarrow |f(x) - f(x_0)| < \varepsilon$$
+        </div>
+        <p class="card-note">
+          <strong>δ bergantung pada x₀.</strong> Artinya, resolusi waktu yang dibutuhkan bisa berbeda-beda
+          di setiap titik lintasan. Tidak praktis untuk fixed-timestep game loop!
+        </p>
+      </div>
+
+      <div class="theory-card highlight" id="card-uniform">
+        <h3>Kekontinuan Seragam (Uniform)</h3>
+        <div class="math-block">
+          $$\forall \varepsilon > 0,\; \exists \delta > 0,\; \forall x, y \in D :\; |x - y| < \delta \Rightarrow |f(x) - f(y)| < \varepsilon$$
+        </div>
+        <p class="card-note">
+          <strong>δ berlaku seragam untuk SEMUA titik.</strong> Satu Δt yang sama menjamin akurasi
+          di seluruh lintasan — persis seperti yang dibutuhkan oleh fixed-timestep game engine!
+        </p>
+      </div>
+    </div>
+
+    <div class="viz-container">
+      <h2>Visualisasi Interaktif ε-δ</h2>
+      <div class="canvas-container">
+        <canvas id="epsilon-delta-canvas" width="700" height="350"></canvas>
+      </div>
+      <div class="viz-controls">
+        <button id="ed-regular-btn" class="btn btn-outline active">Kekontinuan Biasa</button>
+        <button id="ed-uniform-btn" class="btn btn-outline">Kekontinuan Seragam</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <section id="simulation" class="simulation-section">
+    <div class="section-header">
+      <h2>Simulasi Collision Detection</h2>
+      <p>Saksikan bagaimana Δt yang terlalu besar menyebabkan peluru menembus target (tunneling)</p>
+    </div>
+
+    <div class="simulation-layout">
+      <div class="canvas-wrapper">
+        <canvas id="simulation-canvas" width="800" height="450"></canvas>
+        <div class="canvas-overlay" id="canvas-overlay">
+          <span class="overlay-text">Klik Tembak untuk memulai simulasi</span>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <div class="mode-toggle-wrapper">
+          <h3>Mode Deteksi</h3>
+          <div class="toggle-container">
+            <button id="mode-naive" class="mode-btn active danger">
+              <span>Naive (Diskrit)</span>
+            </button>
+            <button id="mode-continuous" class="mode-btn">
+              <span>Continuous (UC)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label>Kecepatan Peluru: <span id="speed-value">800</span> px/s</label>
+          <input type="range" id="speed-slider" min="200" max="5000" value="800" step="50">
+        </div>
+
+        <div class="control-group">
+          <label>Δt (Time Step): <span id="dt-value">0.050</span> s</label>
+          <input type="range" id="dt-slider" min="5" max="200" value="50" step="1">
+        </div>
+
+        <div class="control-group info-row">
+          <div class="info-item">
+            <span class="info-label">Δt min (teori)</span>
+            <span class="info-value" id="dt-min-display">0.080 s</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Sub-steps</span>
+            <span class="info-value" id="substeps-display">1</span>
+          </div>
+        </div>
+
+        <div class="button-group">
+          <button id="fire-btn" class="btn btn-primary btn-lg">Tembak</button>
+          <button id="auto-fire-btn" class="btn btn-outline">Auto-Fire: OFF</button>
+          <button id="arena-btn" class="btn btn-outline">Arena Mode: OFF</button>
+          <button id="reset-stats-btn" class="btn btn-ghost">Reset Statistik</button>
+        </div>
+        <div style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; border-top: 1px solid var(--border-glass); padding-top: 0.75rem; margin-top: 0.5rem;" id="arena-instructions">
+          <strong>Mode Eksperimen:</strong> Klik Tembak untuk menembakkan peluru lurus secara deterministik.
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-panel">
+      <div class="stat-item">
+        <span class="stat-value" id="stats-fired">0</span>
+        <span class="stat-label">Ditembakkan</span>
+      </div>
+      <div class="stat-item hit">
+        <span class="stat-value" id="stats-hits">0</span>
+        <span class="stat-label">Hit</span>
+      </div>
+      <div class="stat-item miss">
+        <span class="stat-value" id="stats-misses">0</span>
+        <span class="stat-label">Tunneling</span>
+      </div>
+      <div class="stat-item rate">
+        <span class="stat-value" id="stats-hitrate">—</span>
+        <span class="stat-label">Hit Rate</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <section id="proof" class="proof-section">
+    <div class="section-header">
+      <h2>Bukti Matematis: <span class="gradient-text">Mengapa Ini Bekerja?</span></h2>
+      <p>Derivasi formal Δt minimum menggunakan teori Kekontinuan Seragam</p>
+    </div>
+
+    <div class="proof-container">
+      <div class="proof-step" data-step="1">
+        <div class="step-number">1</div>
+        <h4>Definisikan Posisi sebagai Fungsi Kontinu</h4>
+        <p>
+          Misalkan posisi peluru sebagai fungsi waktu. Peluru bergerak dengan kecepatan konstan $v$
+          dari posisi awal $p_0$:
+        </p>
+        <div class="math-block">
+          $$p_b(t) = p_0 + v \cdot t \quad \text{(fungsi linear, Lipschitz continuous)}$$
+        </div>
+        <p>
+          Posisi zombie tetap (atau bergerak perlahan) di $p_z$. Fungsi jarak antara peluru dan zombie:
+        </p>
+        <div class="math-block">
+          $$d(t) = \|p_b(t) - p_z\| = \|p_0 + vt - p_z\|$$
+        </div>
+      </div>
+
+      <div class="proof-step" data-step="2">
+        <div class="step-number">2</div>
+        <h4>Buktikan Fungsi Posisi Uniformly Continuous</h4>
+        <p>
+          Fungsi $p_b(t)$ adalah <strong>Lipschitz continuous</strong> dengan konstanta $L = \|v\|$:
+        </p>
+        <div class="math-block">
+          $$\|p_b(t_1) - p_b(t_2)\| = \|v\| \cdot |t_1 - t_2| \leq L \cdot |t_1 - t_2|$$
+        </div>
+        <p>
+          Karena setiap fungsi Lipschitz continuous adalah <strong>uniformly continuous</strong>,
+          maka $p_b(t)$ uniformly continuous pada $[0, T]$.
+        </p>
+        <p>
+          Alternatif: Gunakan <strong>Teorema Heine-Cantor</strong> — setiap fungsi kontinu pada
+          himpunan kompak $[0, T]$ adalah kekontinuan seragam.
+        </p>
+      </div>
+
+      <div class="proof-step" data-step="3">
+        <div class="step-number">3</div>
+        <h4>Tetapkan Toleransi Collision (ε)</h4>
+        <p>
+          Misalkan $R = r_b + r_z$ adalah <strong>radius gabungan</strong> (jumlah radius peluru dan radius zombie).
+          Tabrakan terjadi saat $d(t) \leq R$, artinya zona collision memiliki "lebar" sepanjang lintasan sebesar $2R$.
+        </p>
+        <div class="math-block">
+          $$\varepsilon = 2R = 2(r_{\text{bullet}} + r_{\text{zombie}})$$
+        </div>
+        <p>
+          Ini adalah <strong>ε</strong> dalam definisi uniform continuity — toleransi maksimum agar
+          kita tidak melewatkan zona collision.
+        </p>
+      </div>
+
+      <div class="proof-step" data-step="4">
+        <div class="step-number">4</div>
+        <h4>Hitung δ (Resolusi Waktu Minimum)</h4>
+        <p>
+          Dari sifat Lipschitz: jika $|t_1 - t_2| < \delta$, maka $\|p_b(t_1) - p_b(t_2)\| < v \cdot \delta$.
+          Kita ingin ini kurang dari $\varepsilon = 2R$:
+        </p>
+        <div class="math-block">
+          $$v \cdot \delta < 2R \quad \Longrightarrow \quad \delta = \frac{2R}{v}$$
+        </div>
+        <p>
+          Perhatikan: <strong>δ hanya bergantung pada ε</strong> (yang ditentukan oleh R),
+          <em>bukan</em> pada posisi spesifik $t_0$. Inilah esensi <strong>kekontinuan seragam</strong>!
+        </p>
+      </div>
+
+      <div class="proof-step step-highlight" data-step="5">
+        <div class="step-number">5</div>
+        <h4>Kesimpulan: Syarat Δt untuk Deteksi Terjamin</h4>
+        <p>
+          Jika kita melakukan collision check setiap interval waktu $\Delta t \leq \delta$, maka
+          perpindahan peluru antar-check tidak melebihi $2R$. Artinya, peluru <em>tidak mungkin</em>
+          melewati seluruh zona collision tanpa terdeteksi.
+        </p>
+      </div>
+    </div>
+
+    <div class="key-result">
+      <h3>Rumus Kunci: Resolusi Waktu Minimum</h3>
+      <div class="math-block">
+        $$\boxed{\Delta t_{\min} = \frac{2R}{v} = \frac{2(r_{\text{bullet}} + r_{\text{zombie}})}{v_{\text{bullet}}}}$$
+      </div>
+      <p style="color: var(--text-secondary); margin-top: 0.75rem; font-size: 0.92rem;">
+        Jika $\Delta t \leq \Delta t_{\min}$, collision detection <strong>dijamin</strong> berhasil
+        untuk <em>semua</em> posisi — berkat <strong>Kekontinuan Seragam</strong>.
+      </p>
+    </div>
+
+    <div class="calculator">
+      <h3>Kalkulator Δt Minimum</h3>
+      <div class="calc-inputs">
+        <div class="calc-input-group">
+          <label>Kecepatan peluru (v) px/s</label>
+          <input type="number" id="calc-speed" value="800" min="1">
+        </div>
+        <div class="calc-input-group">
+          <label>Radius gabungan (R) px</label>
+          <input type="number" id="calc-radius" value="32" min="1">
+        </div>
+      </div>
+      <div class="calc-result">
+        <span>Δt<sub>min</sub> = 2R / v = </span>
+        <span id="calc-result" class="calc-result-value">0.0800 s</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <section id="analysis" class="analysis-section">
+    <div class="section-header">
+      <h2>Analisis Error & <span class="gradient-text">Batas Error</span></h2>
+      <p>Hubungan antara Δt, kecepatan, dan probabilitas deteksi tabrakan</p>
+    </div>
+
+    <div class="chart-wrapper">
+      <canvas id="error-chart-canvas" width="750" height="420"></canvas>
+    </div>
+
+    <div class="analysis-table-wrapper">
+      <table class="analysis-table" id="analysis-table">
+        <thead>
+          <tr>
+            <th>Kecepatan (v) px/s</th>
+            <th>Radius (R) px</th>
+            <th>Δt<sub>min</sub> = 2R/v</th>
+            <th>Δt aktual</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="analysis-table-body">
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Tugas Kelompok Analisis Real — Kekontinuan Seragam × Collision Detection</p>
+    <p>Davin & Ced</p>
+  </footer>
+
+  <script src="math-visualizer.js"></script>
+  <script src="simulation.js"></script>
+</body>
+</html>
